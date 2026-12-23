@@ -8,3 +8,8 @@ updates:
     commit-message:
       prefix: "ci"
     open-pull-requests-limit: 5
+    groups:
+      pages:
+        patterns:
+          - "actions/upload-pages-artifact"
+          - "actions/deploy-pages"

@@ -49,6 +49,7 @@ Write code that reads like the code around it: the same naming, the same comment
 - **Sign off every commit** (`git commit -s`): this is the [Developer Certificate of Origin](https://developercertificate.org); there is no CLA.
 - Use your GitHub **no-reply** address if you do not want your real email in the history.
 - Signed commits (SSH or GPG) are appreciated and may be required on the main branch.
+- The maintainer keeps a separate private working history, so pull requests are **applied by the maintainer** (you are credited with a `Co-authored-by` trailer) rather than merged with the merge button. GitHub will show the PR as closed once your change is in `main`; that is expected.
 - One logical change per pull request, with a clear description of what and why. Describe how you tested it.
 - AI-assisted contributions are fine if you have read, understood and tested every line, and you say so in the description.
 - Please do not include secrets, tokens, personal data or other people's code under an incompatible license.
