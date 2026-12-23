@@ -76,7 +76,7 @@ function M.main(args, io, env)
     if not code or #code < 4 then
       if not cfg.hash then io.err("A code of at least 4 characters is required.") return false end
     else
-      cfg.salt = hash.sha256(tostring(now(env)) .. tostring(math.random(1, 2 ^ 30))):sub(1, 16)
+      cfg.salt = require("tsr.entropy").hex(8)
       cfg.hash = M.hashCode(code, cfg.salt)
     end
     M.save(cfg)

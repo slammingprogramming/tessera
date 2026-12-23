@@ -184,6 +184,48 @@ test("waiting for events does not use up the CPU budget", function()
   eq(result, { true, "slept" })
 end)
 
+test("network and device events do not reach a program that was not given the network", function()
+  fresh()
+  local result
+  parallel.waitForAll(
+    function()
+      result = { run("local n = 0 while true do local e = os.pullEvent() if e == 'modem_message' or e == 'rednet_message' then n = n + 1 end if e == 'sb_done' then return n end end", { timeout = 2 }) }
+    end,
+    function()
+      sleep(0.2)
+      os.queueEvent("modem_message", "top", 1, 2, "secret", 5)
+      os.queueEvent("rednet_message", 3, "secret", "proto")
+      os.queueEvent("sb_done")
+    end)
+  eq(result, { true, 0 })
+  -- with allow.rednet the same events are delivered
+  parallel.waitForAll(
+    function()
+      result = { run("local n = 0 while true do local e = os.pullEvent() if e == 'rednet_message' then n = n + 1 end if e == 'sb_done' then return n end end", { timeout = 2, allow = { rednet = true } }) }
+    end,
+    function()
+      sleep(0.2)
+      os.queueEvent("rednet_message", 3, "secret", "proto")
+      os.queueEvent("sb_done")
+    end)
+  eq(result, { true, 1 })
+end)
+
+test("the disk quota is shared by every open file", function()
+  fresh()
+  local J = sandbox.jail("/tmp-sb-quota", { quota = 1000 })
+  local handles = {}
+  for i = 1, 5 do handles[i] = J.open("f" .. i, "w") end
+  local failed = false
+  for i = 1, 5 do
+    local okW = pcall(function() handles[i].write(("x"):rep(400)) end)
+    if not okW then failed = true break end
+  end
+  ok(failed, "five handles writing 400 bytes each must hit a 1000 byte quota")
+  for i = 1, 5 do pcall(function() handles[i].close() end) end
+  fs.delete("/tmp-sb-quota")
+end)
+
 test("memory hogs are stopped", function()
   fresh()
   local bad, err = run("local t = {} for i = 1, 1e7 do t[i] = {i} end", { memory = 300, timeout = 20 })

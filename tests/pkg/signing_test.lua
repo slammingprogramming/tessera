@@ -101,6 +101,17 @@ test("a signed index from a trusted key is accepted, and the state remembers it"
   ok(trust.verifyIndex("s", r.index, r.sig))
 end)
 
+test("revoking a key also ends the trust in an index that was verified before", function()
+  reset() trustA()
+  config.set("pkg.signatures", "require", "user")
+  local r = publish()
+  ok(trust.verifyIndex("s", r.index, r.sig))
+  ok(trust.verifyIndex("s", r.index, r.sig), "answered from the state")
+  trust.revoke(sig.keyId(keyA.public))
+  local good, why = trust.verifyIndex("s", r.index, r.sig)
+  ok(good == nil and why:find("unknown or revoked", 1, true), tostring(why))
+end)
+
 test("unsigned, tampered and foreign-signed indexes are refused when signatures are required", function()
   reset() trustA()
   local r = publish()

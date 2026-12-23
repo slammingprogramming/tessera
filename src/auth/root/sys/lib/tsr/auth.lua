@@ -20,7 +20,8 @@ M.ROOT = "root"      -- pseudo-user used by sudo / elevated sections: unrestrict
 
 --- Files and folders that hold secrets: ordinary users can neither read nor write them.
 M.SECRET_PATHS = { "/etc/tsr/net", "/etc/tsr/ssh", "/etc/tsr/sshd.cfg", "/var/lib/tsr/random.seed", "/etc/tsr/webgw.cfg", "/etc/tsr/rsh.allow", "/etc/tsr/fleet.allow", "/etc/tsr/rscreen.allow",
-                   "/etc/tsr/kiosk.cfg", "/var/lib/tsr/pkg/txn.json", "/etc/tsr/inet", "/etc/tsr/mail", "/var/mail", "/var/spool/mail" }
+                   "/etc/tsr/kiosk.cfg", "/var/lib/tsr/pkg/txn.json", "/etc/tsr/inet", "/etc/tsr/mail", "/var/mail", "/var/spool/mail",
+                   "/etc/tsr/users.db", "/etc/tsr/mqtt", "/etc/tsr/remote.key", "/etc/tsr/filesync.key" }
 
 local db = nil
 local sessions = {}      -- pid -> user name
@@ -60,11 +61,7 @@ function M.reset()
 end
 
 local function randomHex(n)
-  local out = {}
-  local seed = (os.epoch and os.epoch("utc") or 0) + os.getComputerID() * 7919 + os.clock() * 1e6
-  math.randomseed(seed % 2147483647)
-  for i = 1, n do out[i] = string.format("%02x", math.random(0, 255)) end
-  return table.concat(out)
+  return require("tsr.entropy").hex(n)       -- never reseed the global math.random from here: that would make it predictable for everybody
 end
 
 local function digest(password, salt)

@@ -29,16 +29,7 @@ end
 local function q(s) return ("%q"):format(s) end
 
 local function random(n)
-  local ok, crypto = pcall(require, "tsr.crypto")
-  local bytes
-  if ok and crypto.rand then bytes = crypto.rand.bytes(n) end
-  if not bytes then
-    math.randomseed((os.epoch and os.epoch("utc") or 0) + os.clock() * 1000)
-    local t = {}
-    for i = 1, n do t[i] = string.char(math.random(0, 255)) end
-    bytes = table.concat(t)
-  end
-  return bytes
+  return require("tsr.entropy").bytes(n)
 end
 
 local ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789"

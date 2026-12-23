@@ -121,11 +121,11 @@ function M.jail(root, opts)
     local writing = mode:sub(1, 1) ~= "r"
     local h, err = fs.open(real(p, writing), mode)
     if not h or not writing then return h, err end
-    -- count what is written so the jail cannot outgrow its quota
-    local used = dirSize(root)
+    -- count what is written so the jail cannot outgrow its quota (one counter for the whole jail, shared by every open handle)
+    J._used = dirSize(root)           -- re-measured at every open (deletes free space); handles that stay open keep adding to it
     local function charge(n)
-      used = used + n
-      if used > quota then h.close() error("Out of space", 3) end
+      J._used = J._used + n
+      if J._used > quota then h.close() error("Out of space", 3) end
     end
     local wrapper = copy(h)
     if h.write then wrapper.write = function(s) charge(#tostring(s)) return h.write(s) end end
@@ -311,6 +311,30 @@ end
 -- Running
 ---------------------------------------------------------------------------------------------------------------------
 
+-- Events a sandboxed program may see. Everything else (network, peripherals, redstone, http) only when the matching `allow` flag is
+-- set, so a program without network access cannot read the modem traffic of the real computer.
+local ALWAYS_EVENTS = {
+  timer = true, alarm = true, key = true, key_up = true, char = true, paste = true, mouse_click = true, mouse_up = true,
+  mouse_drag = true, mouse_scroll = true, term_resize = true, terminate = true, task_complete = true,
+}
+local FLAGGED_EVENTS = {
+  rednet = { rednet_message = true, modem_message = true },
+  http = { http_success = true, http_failure = true, http_check = true, websocket_success = true, websocket_failure = true,
+           websocket_message = true, websocket_closed = true },
+  redstone = { redstone = true },
+  peripheral = { peripheral = true, peripheral_detach = true, monitor_touch = true, monitor_resize = true, modem_message = true,
+                 disk = true, disk_eject = true, speaker_audio_empty = true, turtle_inventory = true },
+}
+
+function M.eventAllowed(name, allow)
+  if type(name) ~= "string" then return false end
+  if ALWAYS_EVENTS[name] or name:sub(1, 3) == "sb_" then return true end
+  for flag, set in pairs(FLAGGED_EVENTS) do
+    if set[name] and allow and allow[flag] then return true end
+  end
+  return false
+end
+
 --- Run `target` (a function, a file name in the REAL file system, or a chunk of source text prefixed with "=") inside the sandbox.
 --- opts: root (jail folder), quota, timeout (seconds of CPU time), memory (KB), allow, env, args, fs (a prepared jail),
 --- source (run this source text instead of reading a file). Returns true + results, or false + error.
@@ -377,7 +401,7 @@ local function runInner(target, opts)
     repeat
       ev = table.pack(os.pullEventRaw())
       if ev[1] == "terminate" then return false, "terminated" end
-    until filter == nil or ev[1] == filter
+    until (filter == nil or ev[1] == filter) and M.eventAllowed(ev[1], opts.allow)
     results = ev
   end
 end

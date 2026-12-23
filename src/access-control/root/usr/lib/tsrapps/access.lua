@@ -26,8 +26,7 @@ function M.load() return vfs.readTable(M.CONFIG) end
 function M.save(cfg) return vfs.writeTable(M.CONFIG, cfg) end
 
 function M.newSecret(env)
-  local seed = tostring(now(env)) .. tostring(math.random(1, 2 ^ 30)) .. tostring(os.clock()) .. tostring(os.getComputerID())
-  return hash.sha256(seed)
+  return require("tsr.entropy").hex(32)
 end
 
 ---------------------------------------------------------------------------------------------------------------------
@@ -40,7 +39,7 @@ end
 
 --- Make a card table (not yet on a disk).
 function M.makeCard(secret, name, level, env)
-  local card = { v = 1, id = hash.sha256(name .. tostring(now(env)) .. tostring(math.random(1, 2 ^ 30))):sub(1, 12),
+  local card = { v = 1, id = require("tsr.entropy").hex(6),
                  name = name, level = level, issued = now(env) }
   card.sig = cardSig(secret, card)
   return card

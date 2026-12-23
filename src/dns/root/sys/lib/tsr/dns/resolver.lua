@@ -58,7 +58,7 @@ end
 local function ask(node, server, name, rtype, timeout)
   local id = node:resolve(server, 1)
   if not id then return nil, "cannot reach name server " .. tostring(server) end
-  local q = tostring(math.floor(os.clock() * 1000)) .. tostring(math.random(100000))
+  local q = require("tsr.entropy").hex(6)
   node:send(id, { t = "dns.q", q = q, name = name, type = rtype })
   local reply = node:await(id, function(m) return m.t == "dns.r" and m.q == q end, timeout)
   if not reply then return nil, "no answer from name server " .. tostring(server) end

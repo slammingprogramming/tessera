@@ -28,6 +28,10 @@ Configured sources in priority order, with the offline store first when it has c
 
 The registry index of `src`, signature-checked according to the policy in tsr.pkg.trust. Returns index, status or nil, err.
 
+## `M.validName(name)`
+
+Package names are used to build file names and Lua source: only lower-case letters, digits, "-" and "_" are accepted.
+
 ## `M.findPackage(name, force)`
 
 First source that knows `name`. Returns package doc, source.

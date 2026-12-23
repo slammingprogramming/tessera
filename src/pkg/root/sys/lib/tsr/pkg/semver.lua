@@ -64,7 +64,8 @@ end
 function M.best(versions, range)
   local best
   for _, v in ipairs(versions) do
-    if M.satisfies(v, range) and (not best or M.compare(v, best) > 0) then best = v end
+    -- a version string that does not parse is skipped instead of breaking every install that looks at this package
+    if M.parse(v) and M.satisfies(v, range) and (not best or M.compare(v, best) > 0) then best = v end
   end
   return best
 end

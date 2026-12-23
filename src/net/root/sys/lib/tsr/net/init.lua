@@ -207,8 +207,13 @@ function Node:peers()
   return out
 end
 
+--- Remember a paired computer. A name already used by another computer is refused: access lists (netfs exports, service rules)
+--- go by name, so two peers with one name would be one identity.
 function Node:addPeer(id, name, key)
   local db = self:loadPeers()
+  for other, p in pairs(db.peers) do
+    if p.name == name and other ~= tostring(id) then return nil, ("the name '%s' already belongs to computer %s"):format(tostring(name), other) end
+  end
   db.peers[tostring(id)] = { id = id, name = name, key = key, added = os.epoch and os.epoch("utc") or 0 }
   return self:savePeers()
 end
@@ -377,7 +382,12 @@ function Node:onPair3(from, msg)
     p.failures = p.failures + 1
     return
   end
-  self:addPeer(from, pend.name, pend.key)
+  local added, why = self:addPeer(from, pend.name, pend.key)
+  if not added then
+    log.warn("pairing with %d refused: %s", from, tostring(why))
+    p.failures = p.failures + 1
+    return
+  end
   p.result = { id = from, name = pend.name }
   log.info("paired with %s (%d)", pend.name, from)
 end
@@ -399,7 +409,8 @@ function Node:pairConnect(id, code, timeout)
   if not crypto.equal(reply.proof or "", crypto.mac(code, "A|" .. reply.nonce .. "|" .. nonceB .. "|" .. key)) then
     return nil, "the other computer did not prove it knows the code"
   end
-  self:addPeer(id, tostring(reply.name or id), key)
+  local added, why = self:addPeer(id, tostring(reply.name or id), key)
+  if not added then return nil, tostring(why) end
   self:send(id, { t = "pair.3", proof = crypto.mac(key, "done|" .. reply.nonce .. "|" .. nonceB) })
   return { id = id, name = reply.name }
 end
@@ -420,13 +431,14 @@ end
 
 local function seal(key, from, to, n, body, encrypt)
   local payload = textutils.serialize(body)
-  if encrypt then payload = crypto.encrypt(key, string.format("%.0f", n), payload) end
+  -- the keystream depends on the sender too: a request and its reply carry the same counter and must not share a keystream
+  if encrypt then payload = crypto.encrypt(key, tostring(from) .. ">" .. string.format("%.0f", n), payload) end
   return payload, crypto.mac(key, canon(from, to, n, encrypt, payload))
 end
 
 local function open(key, from, to, n, enc, payload, mac)
   if not crypto.equal(mac or "", crypto.mac(key, canon(from, to, n, enc, payload or ""))) then return nil end
-  if enc then payload = crypto.decrypt(key, string.format("%.0f", n), payload) end
+  if enc then payload = crypto.decrypt(key, tostring(from) .. ">" .. string.format("%.0f", n), payload) end
   if type(payload) ~= "string" then return nil end
   local body = textutils.unserialize(payload)
   if type(body) ~= "table" then return nil end

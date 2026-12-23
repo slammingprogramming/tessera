@@ -55,6 +55,11 @@ Wait for a message from `from` (nil = anyone) accepted by `want(msg)`; returns t
 
 Peer record by id or name, or nil. { id, name, key, added }
 
+## `Node:addPeer(id, name, key)`
+
+Remember a paired computer. A name already used by another computer is refused: access lists (netfs exports, service rules)
+go by name, so two peers with one name would be one identity.
+
 ## `Node:lookup(service, timeout, host)`
 
 Computers (answering within `timeout` seconds) that offer `service`, or that are called `host`. Returns a list of

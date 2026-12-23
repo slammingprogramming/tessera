@@ -198,6 +198,44 @@ test("unsafe paths are refused", function()
   ok(ok2 == nil and err:find("/rom"), tostring(err))
 end)
 
+test("paths that are not in canonical form, trust files and a foreign boot file are refused", function()
+  for _, path in ipairs({ "//etc/tsr/x.lua", "/etc/tsr/./x.lua", "/etc/tsr/trust.json", "/etc/tsr/users.db", "/var/lib/tsr/pkg/db.json",
+                          "/startup.lua", "/a\nb.lua" }) do
+    reset()
+    publish({ a = { version = "1.0.0", files = { [path] = "x" } } })
+    local ok2, err = pkg.installPackages({ "a" })
+    ok(ok2 == nil and (err:find("unsafe file path") or err:find("may not install")), path .. ": " .. tostring(err))
+    ok(not fs.exists("/etc/tsr/x.lua"))
+  end
+end)
+
+test("package names cannot point outside the registry", function()
+  reset()
+  for _, name in ipairs({ "../../../../etc/tsr/trust", "a/b", "A", "x'y", "", "tsr:core" }) do
+    ok(not source.validName(name), "should be refused: " .. name)
+  end
+  for _, name in ipairs({ "core", "ui-tui", "turtle_core", "p2p" }) do ok(source.validName(name), name) end
+  local doc, err = source.getPackage({ name = "test", type = "dir", path = REG }, "../../x")
+  ok(doc == nil and err:find("bad package name"), tostring(err))
+  -- a bundle with such a name is rejected before anything is written
+  local res, err2 = source.importBundle({ packages = { ["../../../etc/tsr/trust"] = { name = "x" } }, blobs = {} })
+  ok(res == nil and err2:find("bad package name"), tostring(err2))
+  ok(not fs.exists("/etc/tsr/trust.json"))
+end)
+
+test("a malformed version in a registry document is a plan error, not a crash", function()
+  reset()
+  publish({ a = { versions = { { version = "1.0.0", files = { [ROOT .. "/a.lua"] = "x" } } } } })
+  local doc = vfs.readJSON(REG .. "/registry/packages/a.json")
+  doc.versions["latest"] = textutils.unserializeJSON(textutils.serializeJSON(doc.versions["1.0.0"]))
+  vfs.writeJSON(REG .. "/registry/packages/a.json", doc)
+  ok(pkg.installPackages({ "a" }))
+  reset()
+  publish({ a = { version = "1.0.0", files = { [ROOT .. "/a.lua"] = "x" } } })
+  local ok2, err = pkg.installPackages({ "a@abc" })
+  ok(ok2 == nil and tostring(err):find("bad range"), tostring(err))
+end)
+
 test("remove checks dependents, deletes files and prunes empty directories", function()
   reset()
   publish({

@@ -229,6 +229,41 @@ test("encrypted calls hide their contents", function()
   end)
 end)
 
+test("a request and its reply never share a keystream", function()
+  withNodes(function(a, b, bus)
+    pair(a, b)
+    b:serve("echo", function(from, method, args) return args end)
+    ok(a:call("beta", "echo", "say", { text = "hello" }, { encrypt = true }))
+    local req, rep
+    for _, e in ipairs(bus.log) do
+      if e.msg.t == "rpc" then req = e.msg elseif e.msg.t == "rpc.r" then rep = e.msg end
+    end
+    ok(req and rep and req.n == rep.n)
+    local key = a:peer("beta").key
+    local n = string.format("%.0f", req.n)
+    -- the old scheme used the bare counter for both directions: that must no longer decrypt anything
+    ok(textutils.unserialize(crypto.decrypt(key, n, req.p) or "") == nil)
+    ok(textutils.unserialize(crypto.decrypt(key, n, rep.p) or "") == nil)
+  end)
+end)
+
+test("a name that belongs to one paired computer cannot be taken by another", function()
+  withNodes(function(a, b, bus)
+    pair(a, b)
+    local c = net.node({ id = 33, hostname = "beta", transport = bus:transport(33), peersPath = DIR .. "/c.peers" })
+    local result, err
+    parallel.waitForAll(
+      function() result = a:pairListen({ code = "QRSTU-VWXYZ", timeout = 3, attempts = 1 }) end,
+      function()
+        sleep(0.2)
+        c:pairConnect(11, "QRSTU-VWXYZ", 2)
+      end)
+    ok(result == nil, "listener must refuse the second 'beta'")
+    eq(a:peer("beta").id, 22)
+    eq(#a:peers(), 1)
+  end)
+end)
+
 test("peers persist and can be removed", function()
   withNodes(function(a, b)
     pair(a, b)

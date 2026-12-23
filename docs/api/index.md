@@ -77,6 +77,7 @@ Generated from the documentation comments in the sources (`node tools/docs/apido
 
 - [tsr.bundle](tsr.bundle.md) (4 functions)
 - [tsr.config](tsr.config.md) (5 functions)
+- [tsr.entropy](tsr.entropy.md) (4 functions)
 - [tsr.hash](tsr.hash.md) (4 functions)
 - [tsr.hw](tsr.hw.md) (5 functions)
 - [tsr.inflate](tsr.inflate.md) (1 functions)
@@ -298,7 +299,7 @@ Generated from the documentation comments in the sources (`node tools/docs/apido
 
 - [tsr.net.cli](tsr.net.cli.md) (2 functions)
 - [tsr.net.crypto](tsr.net.crypto.md) (6 functions)
-- [tsr.net](tsr.net.md) (19 functions)
+- [tsr.net](tsr.net.md) (20 functions)
 
 ## Package `netfs`
 
@@ -349,7 +350,7 @@ Generated from the documentation comments in the sources (`node tools/docs/apido
 - [tsr.pkg.resolve](tsr.pkg.resolve.md) (2 functions)
 - [tsr.pkg.semver](tsr.pkg.semver.md) (2 functions)
 - [tsr.pkg.sig](tsr.pkg.sig.md) (6 functions)
-- [tsr.pkg.source](tsr.pkg.source.md) (9 functions)
+- [tsr.pkg.source](tsr.pkg.source.md) (10 functions)
 - [tsr.pkg.trust](tsr.pkg.trust.md) (9 functions)
 
 ## Package `pkg-mirror`

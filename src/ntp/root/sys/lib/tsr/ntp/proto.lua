@@ -79,7 +79,7 @@ function M.query(node, target, opts)
 
   local id, rerr = node:resolve(target, timeout)
   if not id then return nil, rerr end
-  local q = tostring(math.floor(os.clock() * 1000)) .. tostring(math.random(1000000))
+  local q = require("tsr.entropy").hex(6)
   local t1 = clock()
   node:send(id, { t = "ntp.q", q = q, t1 = t1 })
   local reply = node:await(id, function(m) return m.t == "ntp.r" and m.q == q end, timeout)

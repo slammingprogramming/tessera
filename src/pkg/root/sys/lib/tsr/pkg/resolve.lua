@@ -105,7 +105,9 @@ function M.plan(requests, ctx, opts)
 
   for _, req in ipairs(requests) do
     local name, range = M.parseRequest(req)
-    need(name, range, nil, "manual", true)
+    -- a malformed version or range in a registry document is reported as a resolution error, not as a crash
+    local okNeed, problem = pcall(need, name, range, nil, "manual", true)
+    if not okNeed then err("%s: %s", tostring(name), tostring(problem)) end
   end
   if #errors > 0 then return nil, errors end
   return order

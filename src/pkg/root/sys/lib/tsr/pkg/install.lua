@@ -54,14 +54,27 @@ function M.spaceNeeded(plan)
   return need
 end
 
+-- Files that decide who is trusted on this computer: no package may ship them (they are created by the tools that own them),
+-- and only `core` may ship the boot file.
+local TRUST_FILES = {
+  ["/etc/tsr/trust.json"] = true, ["/var/lib/tsr/pkg/trust-state.json"] = true, ["/var/lib/tsr/pkg/db.json"] = true,
+  ["/var/lib/tsr/pkg/txn.json"] = true, ["/etc/tsr/users.db"] = true,
+}
+
 local function checkPlan(plan)
   local claimed = {}
   local inPlan = {}
   for _, e in ipairs(plan) do inPlan[e.name] = true end
   for _, e in ipairs(plan) do
+    if not source.validName(e.name) then return nil, "unsafe package name " .. tostring(e.name) end
     for _, f in ipairs(e.manifest.files or {}) do
-      if not f.path or f.path:sub(1, 1) ~= "/" or f.path:find("..", 1, true) then
+      -- the path must already be in its canonical form ("/a/b"): "//a", "/a/./b" or "/a/../b" could slip past the ownership checks
+      if type(f.path) ~= "string" or f.path:sub(1, 1) ~= "/" or f.path:find("..", 1, true)
+         or f.path ~= "/" .. fs.combine("/", f.path) or f.path:find("%c") then
         return nil, e.name .. ": unsafe file path " .. tostring(f.path)
+      end
+      if TRUST_FILES[f.path] or (f.path == "/startup.lua" and e.name ~= "core") then
+        return nil, e.name .. ": may not install " .. f.path
       end
       if f.path:sub(1, 5) == "/rom/" or f.path == "/rom" then return nil, e.name .. ": may not write to /rom" end
       if claimed[f.path] then return nil, ("%s and %s both install %s"):format(claimed[f.path], e.name, f.path) end
@@ -176,9 +189,9 @@ local function stubFor(name, path)
   return table.concat({
     "-- tessera lazy stub for package '" .. name .. "': installs it on first run, then runs the real program",
     "local pkg = (rawget(_G, 'tsr') and tsr.require or require)('tsr.pkg')",
-    "local ok, err = pkg.ensure('" .. name .. "')",
-    "if not ok then printError('cannot install " .. name .. ": ' .. tostring(err)) return end",
-    "os.run(setmetatable({ shell = shell, multishell = multishell }, { __index = _G }), '" .. path .. "', ...)",
+    "local ok, err = pkg.ensure(" .. ("%q"):format(name) .. ")",
+    "if not ok then printError(" .. ("%q"):format("cannot install " .. name .. ": ") .. " .. tostring(err)) return end",
+    "os.run(setmetatable({ shell = shell, multishell = multishell }, { __index = _G }), " .. ("%q"):format(path) .. ", ...)",
     "",
   }, "\n")
 end

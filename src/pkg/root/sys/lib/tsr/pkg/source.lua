@@ -174,7 +174,13 @@ function M.getIndex(src, force)
   return doc, status
 end
 
+--- Package names are used to build file names and Lua source: only lower-case letters, digits, "-" and "_" are accepted.
+function M.validName(name)
+  return type(name) == "string" and #name <= 64 and name:match("^[a-z0-9][a-z0-9_%-]*$") ~= nil
+end
+
 function M.getPackage(src, name, force)
+  if not M.validName(name) then return nil, "bad package name: " .. tostring(name) end
   local body, err = getRaw(src, "registry/packages/" .. name .. ".json", force)
   if not body then return nil, err end
   if trust.policy() ~= "off" then
@@ -226,7 +232,8 @@ function M.allPackages()
     local idx = M.getIndex(src)
     if idx and idx.packages then
       for name, entry in pairs(idx.packages) do
-        local available = src.name ~= "offline" or fs.exists(src.path .. "/registry/packages/" .. name .. ".json")
+        local available = M.validName(name)
+          and (src.name ~= "offline" or fs.exists(src.path .. "/registry/packages/" .. name .. ".json"))
         if available and not out[name] then
           local e = {}
           for k, v in pairs(entry) do e[k] = v end
@@ -279,6 +286,18 @@ function M.importBundle(b)
   local root = M.offlineDir
   local idxPath = root .. "/registry/index.json"
   local policy = trust.policy()
+  -- names become file names below: refuse a bundle with a name that could point outside the store
+  for name in pairs(b.packages or {}) do
+    if not M.validName(name) then return nil, "bundle rejected: bad package name " .. tostring(name) end
+  end
+  for name in pairs(b.packageRaw or {}) do
+    if not M.validName(name) then return nil, "bundle rejected: bad package name " .. tostring(name) end
+  end
+  if b.index and b.index.packages then
+    for name in pairs(b.index.packages) do
+      if not M.validName(name) then return nil, "bundle rejected: bad package name " .. tostring(name) end
+    end
+  end
   local signed = b.indexRaw and b.indexSig
   if signed then
     local ok, status = trust.verifyIndex("offline-import", b.indexRaw, b.indexSig)

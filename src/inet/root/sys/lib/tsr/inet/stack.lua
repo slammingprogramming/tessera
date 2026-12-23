@@ -63,7 +63,7 @@ function M.new(opts)
     lastTick = nil,
   }, Stack)
   for k, v in pairs(M.DEFAULTS) do self.sysctl[k] = v end
-  self.random = opts.random or function(n) return math.random(n) end
+  self.random = opts.random or function(n) return require("tsr.entropy").int(n) end   -- ports, sequence numbers: hard to guess
   self.ipId = self.random(65535)
   if not self.wait then self.wait = function(cond, timeout) return require("tsr.inet.wait").block(self, cond, timeout) end end
   -- loopback

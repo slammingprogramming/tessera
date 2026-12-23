@@ -8,40 +8,13 @@ local hash = require("tsr.hash")
 
 local M = {}
 
-local pool = nil
-local counter = 0
-
-local function seed()
-  local parts = {
-    tostring(os.epoch and os.epoch("utc") or 0), tostring(os.clock()), tostring(os.getComputerID()),
-    tostring(os.getComputerLabel() or ""), tostring({}), tostring(math.random()), tostring(os.day and os.day() or 0),
-    tostring(os.time()),
-  }
-  return hash.sha256(table.concat(parts, "|"))
-end
+local entropy = require("tsr.entropy")
 
 --- Mix more entropy into the pool (event timings, user input...).
-function M.addEntropy(...)
-  pool = pool or seed()
-  local parts = { pool, tostring(os.clock()), tostring(os.epoch and os.epoch("utc") or 0) }
-  for i = 1, select("#", ...) do parts[#parts + 1] = tostring((select(i, ...))) end
-  pool = hash.sha256(table.concat(parts, "|"))
-end
+function M.addEntropy(...) entropy.add(...) end
 
 --- n random bytes as a string.
-function M.random(n)
-  pool = pool or seed()
-  local out = {}
-  local have = 0
-  while have < n do
-    counter = counter + 1
-    pool = hash.sha256(pool .. "|" .. counter .. "|" .. tostring(os.clock()) .. "|" .. tostring(os.epoch and os.epoch("utc") or 0))
-    local block = hash.fromHex(hash.sha256("out|" .. pool))
-    out[#out + 1] = block
-    have = have + #block
-  end
-  return table.concat(out):sub(1, n)
-end
+function M.random(n) return entropy.bytes(n) end
 
 function M.randomHex(n) return hash.toHex(M.random(n)) end
 

@@ -152,6 +152,33 @@ test("exports can be limited to named peers; unknown exports fail", function()
   end)
 end)
 
+test("exports can be limited by computer id", function()
+  local byId = { data = { path = DIR .. "/srv", readonly = true, peers = { 22 } } }
+  withShare(byId, function(server, client, V)
+    ok(netfs.mount(client, "alpha", "data", DIR .. "/mnt"))
+  end)
+  local other = { data = { path = DIR .. "/srv", readonly = true, peers = { 23 } } }
+  withShare(other, function(server, client, V)
+    local ok1, err = netfs.mount(client, "alpha", "data", DIR .. "/mnt")
+    ok(ok1 == nil and tostring(err):find("not allowed"), tostring(err))
+  end)
+end)
+
+test("a download that never ends is cut off", function()
+  withShare(RO, function(server, client, V)
+    local P = netfs.provider(client, "alpha", "data")
+    -- a server that sends far more than the size it announced and never sets eof
+    local realCall = client.call
+    client.call = function(self, peer, svc, method, args, opts)
+      if method == "read" then return { data = require("tsr.hash").base64Encode(("x"):rep(3 * netfs.CHUNK)), eof = false } end
+      return realCall(self, peer, svc, method, args, opts)
+    end
+    local h, err = P.open("/hello.txt", "r")
+    client.call = realCall
+    ok(h == nil and tostring(err):find("more data"), tostring(err))
+  end)
+end)
+
 test("the netfs command manages exports and mounts", function()
   withShare(RO, function(server, client, V)
     local function run(node, ...)

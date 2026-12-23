@@ -69,7 +69,13 @@ function M.verifyIndex(srcName, raw, sigRaw)
   local state = loadState()
   local digest = hash.sha256(raw .. "\0" .. sigRaw)
   local seen = state.sources[srcName]
-  if seen and seen.digest == digest then return true, "verified" end
+  if seen and seen.digest == digest and seen.keyid and M.keys()[seen.keyid] then
+    -- same bytes as last time: no need to repeat the signature maths, but the key must still be trusted and the index unexpired
+    local index = textutils.unserializeJSON(raw)
+    local expires = type(index) == "table" and tonumber(index.expires)
+    if expires and os.epoch and os.epoch("utc") / 1000 > expires then return true, "expired" end
+    return true, "verified"
+  end
   local key, err = sig.verify(raw, sigRaw, M.keys(), sig.CONTEXT)
   if not key then
     if policy == "warn" then return true, "bad signature: " .. tostring(err) end
@@ -142,8 +148,11 @@ function M.applyUpdate(raw, sigRaw)
   local serial = tonumber(doc.serial) or 0
   if serial <= (state.trustSerial or 0) then return nil, "trust update is not newer than the one already applied" end
   local added, revoked = 0, 0
+  local locallyRevoked = {}
+  for _, r in ipairs(trustFile().revoked or {}) do locallyRevoked[r] = true end
   for id, k in pairs(sig.parseKeys(doc.keys, "registry")) do
-    if not M.keys()[id] then
+    -- a key this computer's administrator revoked stays revoked: only `pkg trust add` brings it back
+    if not M.keys()[id] and not locallyRevoked[id] then
       local t = trustFile()
       t.keys = t.keys or {}
       t.keys[#t.keys + 1] = { name = k.name, public = hash.toHex(k.public) }

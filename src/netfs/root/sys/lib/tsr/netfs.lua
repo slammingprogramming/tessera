@@ -34,9 +34,13 @@ local function jail(export, path)
   return root .. "/" .. rel
 end
 
-local function check(export, peerName)
+--- `export.peers` lists computer ids (numbers) or paired names; an id cannot be claimed by another computer.
+local function check(export, peer)
   if not export.peers then return true end
-  for _, p in ipairs(export.peers) do if p == peerName then return true end end
+  if not peer then return false end
+  for _, p in ipairs(export.peers) do
+    if p == peer.name or (tonumber(p) and tonumber(p) == peer.id) then return true end
+  end
   return false
 end
 
@@ -51,7 +55,7 @@ function M.serve(node, exports)
     local peer = node:peer(from)
     local export = type(a) == "table" and list[a.export]
     if not export then error("no such export", 0) end
-    if not check(export, peer and peer.name) then error("not allowed", 0) end
+    if not check(export, peer) then error("not allowed", 0) end
     local path, why = jail(export, a.path)
     if not path then error(why, 0) end
     local writable = not export.readonly
@@ -148,7 +152,8 @@ function M.provider(node, peer, exportName, opts)
       local chunk = hash.base64Decode(r.data) or ""
       parts[#parts + 1] = chunk
       offset = offset + #chunk
-      if r.eof or #chunk == 0 then break end
+      if offset > s.size + M.CHUNK then return nil, p .. ": the server sent more data than the file holds" end
+      if r.eof or #chunk == 0 or offset >= s.size then break end
     end
     return table.concat(parts)
   end
